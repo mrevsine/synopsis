@@ -14,15 +14,16 @@
 make
 ```
 
-This installs the `synopsis` command to `~/.local/bin` by default. To install
-to another prefix, set `PREFIX` explicitly.
+This installs the `synopsis` command to `~/.local/bin` by default and adds
+that directory to the active shell's startup file (`.zshrc` for Zsh,
+`.bash_profile` for Bash, or `.profile` otherwise). To install to another
+prefix, set `PREFIX` explicitly; that prefix's `bin` directory is added
+instead. Open a new shell (or reload the updated startup file) to use it.
 
-If the fallback directory is used and is not already on your `PATH`, add it to
-your shell profile:
-
-```sh
-export PATH="$HOME/.local/bin:$PATH"
-```
+`make` also checks for `bedtools` and installs it when missing. In an active
+Conda environment it installs into that environment; otherwise it uses
+Homebrew on macOS or `apt-get` on Linux (which requires root or `sudo`). The
+Conda recipe supplies `bedtools` through its build and runtime dependencies.
 
 You can then run `synopsis` from any directory:
 
@@ -128,12 +129,12 @@ When a `.txt` list is given to `individual` mode:
 | Flag | Description |
 |---|---|
 | `-d <float>` | Deduplication retention rate. Default 0.0|
-| `-k <int>` | K-mer length |
-| `-l <int>` | Standard sample length |
+| `-k <int>` | K-mer length (default 32). Must be <= 32 |
+| `-l <int>` | Sample length (default 1000) |
 | `-m <int>` | Minimum sample length (defaults to standard sample length) |
 | `-o <path>` | Output directory |
 | `-p <path>` | Seen kmers set from previous run to resume |
-| `-s <int>` | Save seen kmer set frequency |
+| `-s <int>` | Save kmer set every `<int>` sequences. Setting to 0 disables saving intermediate kmer sets. Default 0 |
 | `-v <int>` | Number of overlapping bases between samples. Default is k-1. |
 | `-r` | Retain information as scanning each contig. Recommended for large sample lengths. |
 | `-f` | Generate final sample files |
@@ -142,6 +143,7 @@ When a `.txt` list is given to `individual` mode:
 | `--write_ignored_beds` | |
 | `--write_masked_beds` | |
 | `--seed <int>` | |
+| `--verbose` | Enable verbose output |
 | `-h`, `--help` | Show usage |
 
 ## Shared Post-processing parameters
