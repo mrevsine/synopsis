@@ -47,6 +47,7 @@ struct Args {
     bool write_ambiguous_beds = false;
     bool write_ignored_beds = false;
     bool write_masked_beds = false;
+    bool verbose = false;
     int seed = 123;
 };
 
@@ -654,7 +655,9 @@ static DedupSeqReturn deduplicate_seq(const std::string& seq, std::unordered_set
     bool allow_whole_contigs_override = args.allow_whole_contigs && static_cast<int>(seq.size()) < min_sample_len && valid_contigs.size() == 1;
 
     for (const auto& contig : valid_contigs) {
-        std::cout << "\t\tAnalyzing contig from " << contig.start << " to " << contig.end << std::endl;
+        if (args.verbose) {
+            std::cout << "\t\tAnalyzing contig from " << contig.start << " to " << contig.end << std::endl;
+        }
         if (contig.end - contig.start < static_cast<size_t>(min_sample_len) && !allow_whole_contigs_override) {
             ignored_regions.push_back({contig.start, contig.end});
             continue;
@@ -712,7 +715,9 @@ static GenomeAnnotations deduplicate_genome(const std::string& fasta, std::unord
     GenomeAnnotations kmer_region_annotations;
     for (const auto& rec : read_fasta_records(fasta)) {
         const std::string& seqname = rec.first;
-        std::cout << "\tDeduplicating " << seqname << " with length " << rec.second.size() << std::endl;
+        if (args.verbose) {
+            std::cout << "Deduplicating sequence " << seqname << " with length " << rec.second.size() << std::endl;
+        }
         std::string clean_sequence = get_clean_sequence(rec.second);
         auto result = deduplicate_seq(clean_sequence, seen_kmers, args.retain_info, args);
         AnnotationMap ann;
@@ -744,12 +749,16 @@ static void json_write_string(std::ostream& os, const std::string& s) {
 
 static std::string args_to_json(const Args& args) {
     std::ostringstream oss; oss << "{\n";
+    const std::string evaluation_method =
+        args.evaluation_method == "per_kmer" ? "kmer" :
+        args.evaluation_method == "per_sample_threshold" ? "sample" :
+        args.evaluation_method;
     oss << "    \"input\": [";
     for (size_t i = 0; i < args.input.size(); ++i) { if (i) oss << ", "; json_write_string(oss, args.input[i]); }
     oss << "],\n";
     oss << "    \"allow_whole_contigs\": " << (args.allow_whole_contigs?"true":"false") << ",\n";
     oss << "    \"dedup_param\": " << args.dedup_param << ",\n";
-    oss << "    \"evaluation_method\": "; json_write_string(oss, args.evaluation_method); oss << ",\n";
+    oss << "    \"evaluation_method\": "; json_write_string(oss, evaluation_method); oss << ",\n";
     oss << "    \"kmer\": " << args.kmer << ",\n";
     oss << "    \"sample_len\": " << args.sample_len << ",\n";
     oss << "    \"min_sample_len\": " << args.min_sample_len << ",\n";
@@ -867,6 +876,7 @@ static Args parse_args(int argc, char* argv[]) {
         else if (arg == "-s" || arg == "--save_every") { if (i+1 < argc) args.save_every = std::stoi(argv[++i]); }
         else if (arg == "-v" || arg == "--overlap") { if (i+1 < argc) args.overlap = std::stoi(argv[++i]); }
         else if (arg == "--save_kmers_at_end") args.save_kmers_at_end = true;
+        else if (arg == "--verbose") args.verbose = true;
         else if (arg == "--write_ambiguous_beds") args.write_ambiguous_beds = true;
         else if (arg == "--write_ignored_beds") args.write_ignored_beds = true;
         else if (arg == "--write_masked_beds") args.write_masked_beds = true;
@@ -886,8 +896,8 @@ int main(int argc, char* argv[]) {
         for (const auto& f : args.input) { if (!fs::is_regular_file(f)) throw std::runtime_error("Error: could not find supplied list of fasta files"); type_check(f); }
         if (args.kmer < 1) throw std::runtime_error("Error: kmer size must be a positive integer");
         if (args.kmer < 16) std::cout << "Warning: small kmer sizes will result in very strict deduplication. Consider increasing the kmer size (default: 32)\n";
-        if (args.kmer > 32) std::cout << "Warning: kmer sizes above 32 may not work or may result in very slow evaluation. Consider decreasing the kmer size (default: 32)\n";
-        if (args.evaluation_method != "per_kmer" && args.evaluation_method != "per_sample_agnostic" && args.evaluation_method != "per_sample_threshold") throw std::runtime_error("Error: evaluation method must be one of per_kmer, per_sample_agnostic, or per_sample_threshold");
+        if (args.kmer > 32) throw std::runtime_error("Error: kmer size must be <= 32");
+        if (args.evaluation_method != "per_kmer" && args.evaluation_method != "per_sample_threshold") throw std::runtime_error("Error: evaluation method must be kmer or sample");
         if (args.dedup_param < 0.0 || args.dedup_param > 1.0) throw std::runtime_error("Error: deduplication parameter must be between 0.0 and 1.0");
         if (args.min_sample_len > args.sample_len) { std::cout << "Warning: min sample length cannot be bigger than the default sample length; defaulting to equal the standard sample length\n"; args.min_sample_len = args.sample_len; }
         if (args.sample_len < args.kmer) std::cout << "Warning: sample len is smaller than k, meaning no deduplication will occur\n";

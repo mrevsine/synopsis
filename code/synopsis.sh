@@ -43,12 +43,12 @@ usage() {
     echo ""
     echo "Dedup options (shared across all modes):"
     echo "  -d <float>  Duplicate retention rate. Default 0.0 (strict)"
-    echo "  -k <int>    K-mer length"
-    echo "  -l <int>    Sample length"
+    echo "  -k <int>    K-mer length (default 32). Must be <= 32"
+    echo "  -l <int>    Sample length (default 1000)"
     echo "  -m <int>    Minimum sample length. Allows smaller samples than -l to be retained. Defaults to sample length"
     echo "  -o <path>   Output directory path"
     echo "  -p <path>   Seen kmers file path"
-    echo "  -s <int>    Save kmer set every <int> sequences"
+    echo "  -s <int>    Save kmer set every <int> sequences. Setting to 0 disables saving intermediate kmer sets. Default 0"
     echo "  -v <int>    Overlap samples by specified base count"
     echo "  -r          Retain information as scanning each contig. Recommended for large sample lengths."
     echo "  --save_kmers_at_end"
@@ -56,6 +56,7 @@ usage() {
     echo "  --write_ignored_beds (not used in balanced)"
     echo "  --write_masked_beds (not used in balanced)"
     echo "  --seed <int>"
+    echo "  --verbose  Enable verbose output"
     echo "  -h, --help"
     echo ""
     echo "Mode-specific options:"
@@ -187,6 +188,7 @@ save_kmers_at_end=0
 write_ambiguous_beds=0
 write_ignored_beds=0
 write_masked_beds=0
+verbose=0
 seed_val=""
 
 shuffle_i=0
@@ -240,6 +242,10 @@ while [[ $# -gt 0 ]]; do
         --max_dev)
             max_dev="$2"
             shift 2
+            ;;
+        --verbose)
+            verbose=1
+            shift
             ;;
         --help)
             usage
@@ -301,6 +307,9 @@ fi
 
 
 build_dedup_args() {
+    if [[$kmer_size > 32]]; then
+        die "kmer size must be <= 32"
+    fi
     local out_ref="$1"
     local -a result=()
     result+=(-e "$mapped_eval")
@@ -312,6 +321,7 @@ build_dedup_args() {
     [[ -n "$save_every" ]] && result+=(-s "$save_every")
     [[ -n "$overlap" ]] && result+=(-v "$overlap")
     [[ "$retain_info" -eq 1 ]] && result+=(-r)
+    [[ "$verbose" -eq 1 ]] && result+=(--verbose)
     [[ "$save_kmers_at_end" -eq 1 ]] && result+=(--save_kmers_at_end)
     [[ "$write_ambiguous_beds" -eq 1 ]] && result+=(--write_ambiguous_beds)
     [[ "$write_ignored_beds" -eq 1 ]] && result+=(--write_ignored_beds)

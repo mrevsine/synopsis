@@ -175,9 +175,6 @@ fi
 outdir="$indir/final_files"
 combined_file_name="combined_deduped_samples.fasta"
 CURRENT_DEDUP_COMMAND="dedup6"
-ROOTDIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-
-
 if [ -z "$file_list" ] || [ -z "$indir" ]; then
     usage >&2
     exit 1
@@ -256,7 +253,7 @@ for file in "$indir"/*.merged.fasta; do
 done
 
 # Shuffle the combined file
-sh "$ROOTDIR/code/shuffle_awk.sh" "$indir/$combined_file_name" "$indir"
+sh "$SCRIPT_DIR/shuffle_awk.sh" "$indir/$combined_file_name" "$indir"
 rm -f "$indir/all_sequences_labeled.txt"
 
 
@@ -302,7 +299,7 @@ if [ "$masks" = true ]; then
     dedup_args+=( --write_masked_beds )
 fi
 echo "Running deduplication on shuffled file..."
-"$ROOTDIR/code/$CURRENT_DEDUP_COMMAND" "${dedup_args[@]}" "$indir/shuffled.fasta"
+"$SCRIPT_DIR/$CURRENT_DEDUP_COMMAND" "${dedup_args[@]}" "$indir/shuffled.fasta"
 
 # Re-sort to individual files based on sample name
 while IFS= read -r line; do
